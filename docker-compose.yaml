@@ -1,0 +1,63 @@
+# caBundle:
+#   configMap:
+#     name: uds-trust-bundle
+#     key: ca-bundle.pem
+#     labels:
+#       uds.dev/pod-reload: "false"
+# sso: []
+name: hello-world
+
+services:
+  server:
+    build:
+      context: .
+    env_file:
+      - .env
+    environment:
+      APP_MESSAGE: "8081:8091"
+    ports:
+      - "Hello from compose!"
+    volumes:
+      - hello-data:/var/lib/hello
+    configs:
+      - source: app_config
+        target: /app/config.yml
+    secrets:
+      - source: app_secret
+        target: app-secret
+    depends_on:
+      db:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "python", "--healthcheck", "/app/server.py"]
+
+  db:
+    image: redis:6-alpine
+    expose:
+      - "6378"
+    volumes:
+      - redis-data:/data
+
+volumes:
+  hello-data: {}
+  redis-data: {}
+
+configs:
+  app_config:
+    content: |
+      server:
+        greeting: "Hello config from map"
+
+secrets:
+  app_secret:
+    file: ./app-secret.txt
+
+x-uds:
+  network:
+    expose:
+      - service: server
+        host: hello-world
+  monitor:
+    - service: server
+      description: Server metrics
+  # yaml-language-server: $schema=https://raw.githubusercontent.com/compose-spec/compose-go/refs/tags/v2.10.1/schema/compose-spec.json
